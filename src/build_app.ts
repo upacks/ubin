@@ -1,6 +1,6 @@
 import { buildSync } from 'esbuild'
 import { execSync } from 'child_process'
-import { readFileSync, writeFileSync, cpSync } from 'node:fs'
+import { readFileSync, writeFileSync, cpSync, existsSync } from 'node:fs'
 import { Now } from 'utils'
 
 export const build_app = (cf) => {
@@ -29,10 +29,18 @@ export const build_app = (cf) => {
         const endTime = performance.now()
         const duration = ((endTime - startTime) / 1000).toFixed(2)
 
-        cpSync(`${__dirname}/../static`, `${dir}/dist`, { recursive: true })
+        const staticDir = `${__dirname}/../static`
+        const publicDir = `${dir}/public`
+        const hasPublicIndex = existsSync(`${publicDir}/index.html`)
 
+        // Default assets first; project's public/ (if it has its own index.html) overrides them
+        cpSync(staticDir, `${dir}/dist`, { recursive: true })
+        hasPublicIndex && cpSync(publicDir, `${dir}/dist`, { recursive: true })
 
-        const html = readFileSync(`${__dirname}/../static/index.html`, "utf-8")
+        const htmlPath = hasPublicIndex ? `${publicDir}/index.html` : `${staticDir}/index.html`
+        log.info(`Using ${hasPublicIndex ? 'project' : 'default'} index.html -> ${htmlPath}`)
+
+        const html = readFileSync(htmlPath, "utf-8")
         let modify = String(html)
             .replace(`index.js`, `index.${key}.js`)
             .replace(`env.js`, `env.${key}.js`)
